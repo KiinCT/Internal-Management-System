@@ -83,6 +83,18 @@ export const routes: Routes = [
         loadComponent: () => import('./features/bookings/booking.component').then((m) => m.BookingComponent),
       },
       {
+        path: 'attendance',
+        title: 'Chấm công',
+        loadComponent: () => import('./features/attendance/attendance.component').then((m) => m.AttendanceComponent),
+      },
+      {
+        path: 'attendance/timesheet',
+        title: 'Bảng công',
+        canActivate: [roleGuard],
+        data: { roles: ['admin', 'director', 'manager'] },
+        loadComponent: () => import('./features/attendance/timesheet.component').then((m) => m.TimesheetComponent),
+      },
+      {
         path: 'notifications',
         title: 'Thông báo',
         loadComponent: () => import('./features/notifications/notification-list.component').then((m) => m.NotificationListComponent),

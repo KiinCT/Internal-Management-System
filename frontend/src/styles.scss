@@ -55,3 +55,17 @@ tr.clickable { cursor: pointer; &:hover { background: #f0f4ff; } }
 .snack-error { --mdc-snackbar-container-color: #b91c1c; }
 
 .empty { text-align: center; padding: 32px; color: #9ca3af; }
+
+/* Ký hiệu chấm công */
+.att-sym {
+  display: inline-block; min-width: 22px; padding: 1px 4px; border-radius: 4px; text-align: center;
+  font-weight: 600; font-size: 12px; line-height: 18px;
+  &.s-full { background: #dcfce7; color: #15803d; }
+  &.s-half { background: #fef9c3; color: #a16207; }
+  &.s-absent { background: #fee2e2; color: #b91c1c; }
+  &.s-leave { background: #e0f2fe; color: #0369a1; }
+  &.s-holiday { background: #ede9fe; color: #6d28d9; }
+  &.s-missing_out { background: #ffedd5; color: #c2410c; }
+  &.s-working { background: #dbeafe; color: #1d4ed8; }
+  &.s-insufficient { background: #fee2e2; color: #b91c1c; }
+}

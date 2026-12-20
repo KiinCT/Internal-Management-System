@@ -2,6 +2,11 @@ export default () => ({
   nodeEnv: process.env.NODE_ENV ?? 'development',
   port: parseInt(process.env.PORT ?? '3000', 10),
   apiPrefix: process.env.API_PREFIX ?? 'api/v1',
+  /**
+   * Giá trị 'trust proxy' của Express, để lấy đúng IP người dùng khi chạy sau nginx / load balancer
+   * (vd: 'loopback', '1', '10.0.0.0/8'). Để trống khi backend nhận kết nối trực tiếp.
+   */
+  trustProxy: process.env.TRUST_PROXY ?? '',
   corsOrigin: (process.env.CORS_ORIGIN ?? 'http://localhost:4200').split(','),
   mongodbUri:
     process.env.MONGODB_URI ?? 'mongodb://localhost:27017/work_mgmt',

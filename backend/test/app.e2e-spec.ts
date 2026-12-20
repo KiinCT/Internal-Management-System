@@ -163,4 +163,99 @@ describe('API (e2e)', () => {
       .expect(200);
     expect(res.body).toEqual({ deleted: 0 });
   });
+
+  describe('chấm công theo IP', () => {
+    const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
+
+    it('bật giới hạn IP cần có ít nhất một IP, IP sai định dạng bị từ chối', async () => {
+      await http_().patch('/api/v1/attendance/settings').set(auth(staffToken)).send({ enforceIp: true }).expect(403);
+      await http_().patch('/api/v1/attendance/settings').set(auth(adminToken)).send({ enforceIp: true }).expect(400);
+      const bad = await http_()
+        .patch('/api/v1/attendance/settings')
+        .set(auth(adminToken))
+        .send({ allowedIps: [{ value: '10.0.0.0/33' }] })
+        .expect(400);
+      expect(bad.body.message).toContain('10.0.0.0/33');
+      await http_()
+        .patch('/api/v1/attendance/settings')
+        .set(auth(adminToken))
+        .send({ workStart: '13:00', breakStart: '12:00' })
+        .expect(400);
+    });
+
+    it('ngoài mạng văn phòng thì không chấm được', async () => {
+      await http_()
+        .patch('/api/v1/attendance/settings')
+        .set(auth(adminToken))
+        .send({ enforceIp: true, allowedIps: [{ value: '203.0.113.0/24', label: 'VP' }] })
+        .expect(200);
+      const today = await http_().get('/api/v1/attendance/today').set(auth(staffToken)).expect(200);
+      expect(today.body).toMatchObject({ enforceIp: true, ipAllowed: false, ip: '127.0.0.1' });
+      const res = await http_().post('/api/v1/attendance/check-in').set(auth(staffToken)).expect(403);
+      expect(res.body.message).toContain('127.0.0.1');
+    });
+
+    it('nhân sự làm từ xa được chấm ở bất kỳ đâu', async () => {
+      await http_()
+        .patch('/api/v1/attendance/settings')
+        .set(auth(adminToken))
+        .send({ remoteUserIds: [staffId] })
+        .expect(200);
+      const today = await http_().get('/api/v1/attendance/today').set(auth(staffToken)).expect(200);
+      expect(today.body).toMatchObject({ remote: true, ipAllowed: true });
+      await http_()
+        .patch('/api/v1/attendance/settings')
+        .set(auth(adminToken))
+        .send({ remoteUserIds: [] })
+        .expect(200);
+    });
+
+    it('trong mạng văn phòng: vào ca 1 lần, ra ca được nhiều lần', async () => {
+      await http_()
+        .patch('/api/v1/attendance/settings')
+        .set(auth(adminToken))
+        .send({ allowedIps: [{ value: '127.0.0.1', label: 'Local' }, { value: '::1' }] })
+        .expect(200);
+      await http_().post('/api/v1/attendance/check-out').set(auth(staffToken)).expect(400);
+      const ci = await http_().post('/api/v1/attendance/check-in').set(auth(staffToken)).expect(200);
+      expect(ci.body).toMatchObject({ checkInIp: '127.0.0.1' });
+      const dup = await http_().post('/api/v1/attendance/check-in').set(auth(staffToken)).expect(409);
+      expect(dup.body.message).toContain('Bạn đã vào ca hôm nay');
+      await http_().post('/api/v1/attendance/check-out').set(auth(staffToken)).expect(200);
+      const co = await http_().post('/api/v1/attendance/check-out').set(auth(staffToken)).expect(200);
+      expect(co.body.checkOutAt).toBeTruthy();
+    });
+
+    it('bảng công: nhân viên xem được công mình, không xem được bảng công chung', async () => {
+      const month = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 7);
+      const me = await http_().get(`/api/v1/attendance/month?month=${month}`).set(auth(staffToken)).expect(200);
+      expect(me.body.days.length).toBeGreaterThanOrEqual(28);
+      expect(me.body.totals).toBeDefined();
+      await http_().get(`/api/v1/attendance/timesheet?month=${month}`).set(auth(staffToken)).expect(403);
+      const sheet = await http_().get(`/api/v1/attendance/timesheet?month=${month}`).set(auth(adminToken)).expect(200);
+      expect(sheet.body.rows.map((r: { user: { email: string } }) => r.user.email)).toContain('staff@e2e.test');
+      const csv = await http_().get(`/api/v1/attendance/timesheet/export?month=${month}`).set(auth(adminToken)).expect(200);
+      expect(csv.headers['content-disposition']).toContain(`bang-cong-${month}`);
+    });
+
+    it('admin sửa công phải có lý do và người được sửa nhận thông báo', async () => {
+      const body = { userId: staffId, date: '2026-12-01', checkIn: '08:00', checkOut: '17:00', note: '' };
+      await http_().put('/api/v1/attendance/records').set(auth(adminToken)).send(body).expect(400);
+      await http_().put('/api/v1/attendance/records').set(auth(staffToken)).send({ ...body, note: 'x' }).expect(403);
+      await http_()
+        .put('/api/v1/attendance/records')
+        .set(auth(adminToken))
+        .send({ ...body, checkOut: '07:00', note: 'Quên chấm' })
+        .expect(400);
+      const ok = await http_()
+        .put('/api/v1/attendance/records')
+        .set(auth(adminToken))
+        .send({ ...body, note: 'Quên chấm' })
+        .expect(200);
+      expect(ok.body).toMatchObject({ adjusted: true, adjustNote: 'Quên chấm' });
+      const noti = await http_().get('/api/v1/notifications').set(auth(staffToken)).expect(200);
+      const items = noti.body.data ?? noti.body.items ?? noti.body;
+      expect(items.some((n: { type: string }) => n.type === 'attendance_adjusted')).toBe(true);
+    });
+  });
 });

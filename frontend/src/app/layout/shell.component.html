@@ -15,6 +15,7 @@
         *ngFor="let item of nav()"
         [routerLink]="item.link"
         routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: !!item.exact }"
         (click)="isMobile() && drawer.close()"
       >
         <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>

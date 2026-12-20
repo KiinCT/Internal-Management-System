@@ -8,6 +8,7 @@ import { AppController } from './app.controller';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
 import configuration, { validateEnv } from './config/configuration';
+import { AttendanceModule } from './modules/attendance/attendance.module';
 import { AssetsModule } from './modules/assets/assets.module';
 import { AuditLogsModule } from './modules/audit-logs/audit-logs.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -52,6 +53,7 @@ import { WorkflowsModule } from './modules/workflows/workflows.module';
     ReportsModule,
     AuditLogsModule,
     RemindersModule,
+    AttendanceModule,
   ],
   controllers: [AppController],
   providers: [

@@ -22,6 +22,9 @@ const ICONS: Record<string, string> = {
   task_due_soon: 'alarm',
   task_overdue: 'running_with_errors',
   request_reminder: 'notification_important',
+  attendance_checkin: 'fingerprint',
+  attendance_checkout: 'logout',
+  attendance_adjusted: 'edit_note',
 };
 
 @Component({
