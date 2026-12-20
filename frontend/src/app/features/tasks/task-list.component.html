@@ -1,9 +1,14 @@
 <div class="page">
   <div class="page-header">
     <h1>{{ mine ? 'Việc của tôi' : 'Công việc' }}</h1>
-    <button mat-flat-button color="primary" (click)="create()">
-      <mat-icon>add</mat-icon> Tạo công việc
-    </button>
+    <div class="flex gap-8">
+      <button mat-stroked-button (click)="exportCsv()" [disabled]="exporting()" matTooltip="Xuất theo bộ lọc hiện tại, mở được bằng Excel">
+        <mat-icon>download</mat-icon> {{ exporting() ? 'Đang xuất...' : 'Xuất Excel (CSV)' }}
+      </button>
+      <button mat-flat-button color="primary" (click)="create()">
+        <mat-icon>add</mat-icon> Tạo công việc
+      </button>
+    </div>
   </div>
 
   <div class="filters mb-16">

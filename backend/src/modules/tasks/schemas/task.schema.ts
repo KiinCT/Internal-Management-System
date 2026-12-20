@@ -67,11 +67,20 @@ export class Task {
 
   @Prop({ default: 0, min: 0 })
   loggedHours: number;
+
+  /** Thời điểm đã gửi nhắc "sắp đến hạn" (reset khi đổi hạn chót). */
+  @Prop({ type: Date, default: null })
+  dueSoonNotifiedAt?: Date | null;
+
+  /** Thời điểm đã gửi cảnh báo quá hạn (reset khi đổi hạn chót). */
+  @Prop({ type: Date, default: null })
+  overdueNotifiedAt?: Date | null;
 }
 
 export const TaskSchema = SchemaFactory.createForClass(Task);
 TaskSchema.index({ projectId: 1, status: 1, order: 1 });
 TaskSchema.index({ assigneeId: 1, dueDate: 1 });
+TaskSchema.index({ status: 1, dueDate: 1 });
 TaskSchema.index({ title: 'text', description: 'text' });
 
 /* ---------- Comment ---------- */

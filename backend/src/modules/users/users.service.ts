@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import * as bcrypt from 'bcryptjs';
+import { randomInt } from 'crypto';
 import { FilterQuery, Model, Types } from 'mongoose';
 import {
   buildMeta,
@@ -17,6 +18,20 @@ import { CreateUserDto, QueryUserDto, UpdateUserDto } from './dto/user.dto';
 import { User, UserDocument } from './schemas/user.schema';
 
 export const BCRYPT_ROUNDS = 10;
+
+/** Mật khẩu tạm 12 ký tự, luôn có chữ hoa, chữ thường, số và ký tự đặc biệt. */
+export function generateTemporaryPassword(): string {
+  const sets = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnpqrstuvwxyz', '23456789', '@#$%&*!'];
+  const all = sets.join('');
+  const chars = sets.map((set) => set[randomInt(set.length)]);
+  while (chars.length < 12) chars.push(all[randomInt(all.length)]);
+  // Trộn Fisher-Yates
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join('');
+}
 
 @Injectable()
 export class UsersService {
@@ -90,6 +105,7 @@ export class UsersService {
     if (password) {
       update.passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
       update.refreshTokenHash = null; // buộc đăng nhập lại
+      update.mustChangePassword = true; // mật khẩu do admin đặt -> người dùng nên đổi lại
     }
     if (dto.isActive === false) update.refreshTokenHash = null;
     const user = await this.userModel.findByIdAndUpdate(id, update, {
@@ -113,8 +129,43 @@ export class UsersService {
     return this.userModel.updateOne({ _id: id }, { lastLoginAt: new Date() });
   }
 
-  setPassword(id: string, passwordHash: string) {
-    return this.userModel.updateOne({ _id: id }, { passwordHash, refreshTokenHash: null });
+  /** Đặt mật khẩu mới, thu hồi mọi phiên đăng nhập và token đặt lại mật khẩu. */
+  setPassword(id: string, passwordHash: string, mustChangePassword = false) {
+    return this.userModel.updateOne(
+      { _id: id },
+      {
+        passwordHash,
+        mustChangePassword,
+        refreshTokenHash: null,
+        passwordResetTokenHash: null,
+        passwordResetExpires: null,
+      },
+    );
+  }
+
+  setPasswordResetToken(id: string, tokenHash: string, expires: Date) {
+    return this.userModel.updateOne(
+      { _id: id },
+      { passwordResetTokenHash: tokenHash, passwordResetExpires: expires },
+    );
+  }
+
+  /** Tìm user theo token đặt lại mật khẩu còn hạn. */
+  findByResetTokenHash(tokenHash: string) {
+    return this.userModel.findOne({
+      passwordResetTokenHash: tokenHash,
+      passwordResetExpires: { $gt: new Date() },
+      isActive: true,
+    });
+  }
+
+  /** Admin cấp mật khẩu tạm; người dùng phải đổi lại sau khi đăng nhập. */
+  async adminResetPassword(id: string) {
+    const user = await this.userModel.findById(id, 'email fullName isActive');
+    if (!user) throw new NotFoundException('Không tìm thấy người dùng');
+    const temporaryPassword = generateTemporaryPassword();
+    await this.setPassword(id, await bcrypt.hash(temporaryPassword, BCRYPT_ROUNDS), true);
+    return { user, temporaryPassword };
   }
 
   /** Tìm user active theo role (dùng cho phê duyệt theo vai trò). */

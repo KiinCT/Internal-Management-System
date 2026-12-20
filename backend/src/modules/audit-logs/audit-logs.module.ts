@@ -36,7 +36,7 @@ AuditLogSchema.index({ createdAt: -1 });
 // Tự xóa log sau 180 ngày
 AuditLogSchema.index({ createdAt: 1 }, { expireAfterSeconds: 180 * 24 * 3600 });
 
-const SENSITIVE = ['password', 'currentPassword', 'newPassword', 'refreshToken', 'accessToken'];
+const SENSITIVE = ['password', 'currentPassword', 'newPassword', 'refreshToken', 'accessToken', 'token'];
 const MUTATING = ['POST', 'PUT', 'PATCH', 'DELETE'];
 
 function sanitize(body: unknown): Record<string, unknown> | undefined {

@@ -11,6 +11,18 @@
   border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; font-size: 13px;
   .time { font-weight: 500; color: #1d4ed8; }
   .title { font-weight: 500; padding-right: 24px; }
-  .del { position: absolute; top: -4px; right: -4px; transform: scale(.8); }
+  // Nút sửa/hủy nổi lên khi rê chuột (hoặc focus bằng bàn phím) để không che giờ và tiêu đề
+  .actions {
+    position: absolute; top: 0; right: 0; display: flex;
+    background: #eff6ff; border-radius: 0 6px 0 6px;
+    transform: scale(.8); transform-origin: top right;
+    opacity: 0; transition: opacity .15s;
+  }
+  &:hover .actions, &:focus-within .actions { opacity: 1; }
+}
+// Màn hình cảm ứng không có hover: luôn hiện nút và chừa chỗ cho chúng
+@media (hover: none) {
+  .booking .actions { opacity: 1; }
+  .booking .time { padding-right: 64px; }
 }
 .empty.small { padding: 12px; font-size: 12px; }

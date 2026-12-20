@@ -3,7 +3,9 @@ import { InjectModel } from '@nestjs/mongoose';
 import { FilterQuery, Model, Types } from 'mongoose';
 import { AuthUser } from '../../common/decorators';
 import { buildMeta, escapeRegex, parseSort } from '../../common/dto/pagination.dto';
+import { csvFile, EXPORT_LIMIT, formatDate, refName } from '../../common/csv';
 import { AssetStatus, PRIVILEGED_ROLES, Role } from '../../common/enums';
+import { ASSET_STATUS_LABELS, label } from '../../common/labels';
 import { NotificationsService } from '../notifications/notifications.module';
 import { Asset, AssignAssetDto, CreateAssetDto, QueryAssetDto, UpdateAssetDto } from './asset.schema';
 
@@ -14,7 +16,7 @@ export class AssetsService {
     private readonly notifications: NotificationsService,
   ) {}
 
-  async list(user: AuthUser, q: QueryAssetDto) {
+  private buildFilter(user: AuthUser, q: QueryAssetDto): FilterQuery<Asset> {
     const filter: FilterQuery<Asset> = {};
     // Nhân viên thường chỉ xem tài sản được cấp cho mình
     if (!PRIVILEGED_ROLES.includes(user.role) && user.role !== Role.MANAGER) {
@@ -28,6 +30,11 @@ export class AssetsService {
       const rx = new RegExp(escapeRegex(q.q), 'i');
       filter.$or = [{ name: rx }, { code: rx }, { serialNumber: rx }];
     }
+    return filter;
+  }
+
+  async list(user: AuthUser, q: QueryAssetDto) {
+    const filter = this.buildFilter(user, q);
     const sort = parseSort(q.sort, ['code', 'name', 'category', 'status', 'createdAt'], { code: 1 });
     const [data, total] = await Promise.all([
       this.model
@@ -40,6 +47,37 @@ export class AssetsService {
       this.model.countDocuments(filter),
     ]);
     return { data, meta: buildMeta(q.page, q.limit, total) };
+  }
+
+  async exportCsv(user: AuthUser, q: QueryAssetDto) {
+    const rows = await this.model
+      .find(this.buildFilter(user, q), '-history')
+      .sort(parseSort(q.sort, ['code', 'name', 'category', 'status', 'createdAt'], { code: 1 }))
+      .limit(EXPORT_LIMIT)
+      .populate('assignedTo', 'fullName email')
+      .lean();
+    type Row = (typeof rows)[number];
+    return csvFile<Row>('tai-san', [
+      { header: 'Mã tài sản', value: (a) => a.code },
+      { header: 'Tên', value: (a) => a.name },
+      { header: 'Danh mục', value: (a) => a.category },
+      { header: 'Số serial', value: (a) => a.serialNumber ?? '' },
+      { header: 'Trạng thái', value: (a) => label(ASSET_STATUS_LABELS, a.status) },
+      { header: 'Người sử dụng', value: (a) => refName(a.assignedTo) },
+      { header: 'Email người sử dụng', value: (a) => refName(a.assignedTo, 'email') },
+      { header: 'Ngày mua', value: (a) => formatDate(a.purchaseDate) },
+      { header: 'Giá trị (VND)', value: (a) => a.price ?? '' },
+      { header: 'Ghi chú', value: (a) => a.note ?? '' },
+    ], rows);
+  }
+
+  /** Xóa hẳn tài sản (nhập nhầm). Tài sản đang cấp phát phải thu hồi trước. */
+  async remove(id: string) {
+    const a = await this.model.findOneAndDelete({ _id: id, status: { $ne: AssetStatus.IN_USE } });
+    if (a) return { deleted: true };
+    const exists = await this.model.exists({ _id: id });
+    if (!exists) throw new NotFoundException('Không tìm thấy tài sản');
+    throw new BadRequestException('Tài sản đang được sử dụng, hãy thu hồi trước khi xóa');
   }
 
   async get(user: AuthUser, id: string) {

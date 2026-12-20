@@ -1,12 +1,13 @@
 <div class="page">
   <div class="page-header">
     <h1>Đặt phòng họp / tài nguyên</h1>
-    <button mat-flat-button color="primary" (click)="showForm = !showForm">
+    <button mat-flat-button color="primary" (click)="toggleForm()">
       <mat-icon>{{ showForm ? 'close' : 'add' }}</mat-icon> {{ showForm ? 'Đóng' : 'Đặt lịch' }}
     </button>
   </div>
 
   <mat-card class="mb-16" *ngIf="showForm">
+    <mat-card-header *ngIf="editing()"><mat-card-title>Sửa lịch: {{ editing()?.title }}</mat-card-title></mat-card-header>
     <mat-card-content>
       <form [formGroup]="form" (ngSubmit)="book()" class="form-grid mt-16">
         <mat-form-field appearance="outline">
@@ -46,7 +47,10 @@
           <input matInput formControlName="note" />
         </mat-form-field>
         <div class="full">
-          <button mat-flat-button color="primary" [disabled]="form.invalid || saving()">Xác nhận đặt</button>
+          <button mat-flat-button color="primary" [disabled]="form.invalid || saving()">
+            {{ editing() ? 'Lưu thay đổi' : 'Xác nhận đặt' }}
+          </button>
+          <button mat-button type="button" *ngIf="editing()" (click)="closeForm()">Hủy sửa</button>
         </div>
       </form>
     </mat-card-content>
@@ -76,9 +80,14 @@
         <div class="title">{{ b.title }}</div>
         <div class="muted">{{ b.resourceId | refName }}</div>
         <div class="muted">{{ b.bookedBy | refName }}</div>
-        <button mat-icon-button class="del" *ngIf="canDelete(b)" (click)="remove(b)" matTooltip="Hủy lịch">
-          <mat-icon>delete_outline</mat-icon>
-        </button>
+        <div class="actions">
+          <button mat-icon-button *ngIf="canEdit(b)" (click)="edit(b)" matTooltip="Sửa lịch">
+            <mat-icon>edit</mat-icon>
+          </button>
+          <button mat-icon-button *ngIf="canDelete(b)" (click)="remove(b)" matTooltip="Hủy lịch">
+            <mat-icon>delete_outline</mat-icon>
+          </button>
+        </div>
       </div>
       <div class="empty small" *ngIf="!d.items.length">Trống</div>
     </div>

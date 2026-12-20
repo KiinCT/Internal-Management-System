@@ -8,7 +8,12 @@ export function configureApp(app: INestApplication) {
   const config = app.get(ConfigService);
   app.setGlobalPrefix(config.get<string>('apiPrefix') ?? 'api/v1');
   app.use(helmet());
-  app.enableCors({ origin: config.get<string[]>('corsOrigin'), credentials: true });
+  app.enableCors({
+    origin: config.get<string[]>('corsOrigin'),
+    credentials: true,
+    // Cho phép frontend đọc tên file khi tải CSV
+    exposedHeaders: ['Content-Disposition'],
+  });
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

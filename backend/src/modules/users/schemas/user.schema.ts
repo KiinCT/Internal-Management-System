@@ -11,6 +11,8 @@ export type UserDocument = HydratedDocument<User>;
     transform: (_doc, ret: Record<string, unknown>) => {
       delete ret.passwordHash;
       delete ret.refreshTokenHash;
+      delete ret.passwordResetTokenHash;
+      delete ret.passwordResetExpires;
       return ret;
     },
   },
@@ -48,6 +50,17 @@ export class User {
 
   @Prop()
   lastLoginAt?: Date;
+
+  /** SHA-256 của token đặt lại mật khẩu (token gốc chỉ gửi qua email). */
+  @Prop({ type: String, select: false, default: null })
+  passwordResetTokenHash?: string | null;
+
+  @Prop({ type: Date, select: false, default: null })
+  passwordResetExpires?: Date | null;
+
+  /** Bật khi admin cấp mật khẩu tạm, tắt khi người dùng tự đổi mật khẩu. */
+  @Prop({ default: false })
+  mustChangePassword: boolean;
 }
 
 export const UserSchema = SchemaFactory.createForClass(User);

@@ -80,6 +80,14 @@ export class AuthService {
     return this.http.patch(`${this.api}/auth/change-password`, { currentPassword, newPassword });
   }
 
+  forgotPassword(email: string) {
+    return this.http.post<{ success: boolean }>(`${this.api}/auth/forgot-password`, { email });
+  }
+
+  resetPassword(token: string, newPassword: string) {
+    return this.http.post<{ success: boolean }>(`${this.api}/auth/reset-password`, { token, newPassword });
+  }
+
   hasRole(...roles: Role[]): boolean {
     const r = this.role();
     return !!r && roles.includes(r);

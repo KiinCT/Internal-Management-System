@@ -16,6 +16,10 @@ function matchPassword(group: AbstractControl): ValidationErrors | null {
   template: `
     <div class="page">
       <div class="page-header"><h1>Tài khoản của tôi</h1></div>
+      <div class="warn-box mb-16" *ngIf="auth.user()?.mustChangePassword">
+        <mat-icon>warning</mat-icon>
+        Bạn đang dùng mật khẩu tạm do quản trị viên cấp. Vui lòng đổi mật khẩu mới.
+      </div>
       <div class="grid">
         <mat-card>
           <mat-card-header><mat-card-title>Thông tin</mat-card-title></mat-card-header>
@@ -62,6 +66,7 @@ function matchPassword(group: AbstractControl): ValidationErrors | null {
       dl { display: grid; grid-template-columns: 140px 1fr; gap: 10px; margin-top: 16px; }
       dt { color: #6b7280; }
       dd { margin: 0; }
+      .warn-box { display: flex; gap: 8px; align-items: center; padding: 12px 16px; border-radius: 8px; background: #fef3c7; color: #92400e; }
     `,
   ],
 })

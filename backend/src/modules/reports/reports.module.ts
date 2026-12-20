@@ -32,6 +32,16 @@ export class ReportsController {
     return this.service.workload(u, q);
   }
 
+  @Get('overdue/export')
+  overdueExport(@CurrentUser() u: AuthUser, @Query() q: ReportQueryDto) {
+    return this.service.exportOverdue(u, q);
+  }
+
+  @Get('workload/export')
+  workloadExport(@CurrentUser() u: AuthUser, @Query() q: ReportQueryDto) {
+    return this.service.exportWorkload(u, q);
+  }
+
   @Get('completed-trend')
   trend(@CurrentUser() u: AuthUser, @Query() q: ReportQueryDto) {
     return this.service.completedTrend(u, q);

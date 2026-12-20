@@ -62,6 +62,8 @@ export class BookingComponent implements OnInit {
   );
 
   showForm = false;
+  /** Lịch đang sửa (null = đặt mới). */
+  editing = signal<Booking | null>(null);
   resourceFilter = '';
   form = inject(FormBuilder).group({
     resourceId: ['', Validators.required],
@@ -115,6 +117,44 @@ export class BookingComponent implements OnInit {
     return refId(b.bookedBy) === this.auth.user()?._id || this.auth.hasRole('admin', 'director');
   }
 
+  /** Chỉ sửa được lịch chưa kết thúc. */
+  canEdit(b: Booking) {
+    return this.canDelete(b) && new Date(b.end).getTime() > Date.now();
+  }
+
+  toggleForm() {
+    if (this.showForm) {
+      this.closeForm();
+    } else {
+      this.editing.set(null);
+      this.showForm = true;
+    }
+  }
+
+  closeForm() {
+    this.showForm = false;
+    this.editing.set(null);
+    this.form.patchValue({ title: '', note: '', attendeeIds: [] });
+  }
+
+  edit(b: Booking) {
+    const start = new Date(b.start);
+    const end = new Date(b.end);
+    const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    this.editing.set(b);
+    this.form.setValue({
+      resourceId: refId(b.resourceId) ?? '',
+      title: b.title,
+      date: new Date(start.getFullYear(), start.getMonth(), start.getDate()),
+      from: hhmm(start),
+      to: hhmm(end),
+      attendeeIds: (b.attendeeIds ?? []).map((a) => refId(a)).filter((x): x is string => !!x),
+      note: b.note ?? '',
+    });
+    this.showForm = true;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
   book() {
     const v = this.form.getRawValue();
     if (!v.date || !v.from || !v.to) return;
@@ -125,21 +165,22 @@ export class BookingComponent implements OnInit {
       return;
     }
     this.saving.set(true);
-    this.api
-      .post('/bookings', {
-        resourceId: v.resourceId,
-        title: v.title,
-        start: start.toISOString(),
-        end: end.toISOString(),
-        attendeeIds: v.attendeeIds ?? [],
-        note: v.note || undefined,
-      })
+    const body = {
+      resourceId: v.resourceId,
+      title: v.title,
+      start: start.toISOString(),
+      end: end.toISOString(),
+      attendeeIds: v.attendeeIds ?? [],
+      note: v.note || undefined,
+    };
+    const editing = this.editing();
+    const req$ = editing ? this.api.patch(`/bookings/${editing._id}`, body) : this.api.post('/bookings', body);
+    req$
       .subscribe({
         next: () => {
           this.saving.set(false);
-          this.notify.success('Đặt lịch thành công');
-          this.form.patchValue({ title: '', note: '', attendeeIds: [] });
-          this.showForm = false;
+          this.notify.success(editing ? 'Đã cập nhật lịch' : 'Đặt lịch thành công');
+          this.closeForm();
           this.weekStart.set(startOfWeek(start));
           this.load();
         },

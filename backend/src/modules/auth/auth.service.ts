@@ -2,11 +2,14 @@ import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
-import { createHash, randomUUID, timingSafeEqual } from 'crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'crypto';
 import { AuthUser } from '../../common/decorators';
 import { UserDocument } from '../users/schemas/user.schema';
 import { BCRYPT_ROUNDS, UsersService } from '../users/users.service';
-import { ChangePasswordDto, LoginDto, TokenPair } from './dto/auth.dto';
+import { MailService } from '../mail/mail.module';
+import { ChangePasswordDto, LoginDto, ResetPasswordDto, TokenPair } from './dto/auth.dto';
+
+const RESET_TOKEN_TTL_MS = 30 * 60 * 1000;
 
 @Injectable()
 export class AuthService {
@@ -14,6 +17,7 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private readonly config: ConfigService,
+    private readonly mail: MailService,
   ) {}
 
   async login(dto: LoginDto) {
@@ -68,6 +72,36 @@ export class AuthService {
       throw new BadRequestException('Mật khẩu mới phải khác mật khẩu cũ');
     }
     await this.usersService.setPassword(userId, await bcrypt.hash(dto.newPassword, BCRYPT_ROUNDS));
+    return { success: true };
+  }
+
+  /**
+   * Gửi link đặt lại mật khẩu qua email. Luôn trả cùng một kết quả
+   * dù email có tồn tại hay không, để không lộ thông tin tài khoản.
+   */
+  async forgotPassword(email: string) {
+    const user = await this.usersService.findByEmailWithSecrets(email);
+    if (user?.isActive) {
+      const token = randomBytes(32).toString('hex');
+      const expires = new Date(Date.now() + RESET_TOKEN_TTL_MS);
+      await this.usersService.setPasswordResetToken(user.id, AuthService.hashToken(token), expires);
+      const link = `${this.config.get<string>('appUrl')}/reset-password?token=${token}`;
+      await this.mail.send({
+        to: user.email,
+        subject: 'Đặt lại mật khẩu WMS',
+        text:
+          `Xin chào ${user.fullName},\n\n` +
+          `Có yêu cầu đặt lại mật khẩu cho tài khoản của bạn. Mở link sau trong vòng 30 phút:\n${link}\n\n` +
+          `Nếu bạn không yêu cầu, hãy bỏ qua email này.`,
+      });
+    }
+    return { success: true };
+  }
+
+  async resetPassword(dto: ResetPasswordDto) {
+    const user = await this.usersService.findByResetTokenHash(AuthService.hashToken(dto.token));
+    if (!user) throw new BadRequestException('Link đặt lại mật khẩu không hợp lệ hoặc đã hết hạn');
+    await this.usersService.setPassword(user.id, await bcrypt.hash(dto.newPassword, BCRYPT_ROUNDS));
     return { success: true };
   }
 

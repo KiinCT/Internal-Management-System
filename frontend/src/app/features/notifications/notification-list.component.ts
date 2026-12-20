@@ -17,6 +17,11 @@ const ICONS: Record<string, string> = {
   project_added: 'folder_shared',
   asset_assigned: 'devices',
   booking_invite: 'event',
+  booking_updated: 'edit_calendar',
+  booking_cancelled: 'event_busy',
+  task_due_soon: 'alarm',
+  task_overdue: 'running_with_errors',
+  request_reminder: 'notification_important',
 };
 
 @Component({
@@ -29,6 +34,7 @@ const ICONS: Record<string, string> = {
         <div class="flex gap-8 items-center">
           <mat-slide-toggle [(ngModel)]="unreadOnly" (change)="page = 1; load()">Chỉ chưa đọc</mat-slide-toggle>
           <button mat-stroked-button (click)="readAll()">Đánh dấu tất cả đã đọc</button>
+          <button mat-stroked-button color="warn" (click)="removeRead()">Xóa thông báo đã đọc</button>
         </div>
       </div>
       <mat-progress-bar mode="indeterminate" *ngIf="loading()"></mat-progress-bar>
@@ -38,6 +44,9 @@ const ICONS: Record<string, string> = {
             <mat-icon matListItemIcon>{{ icon(n.type) }}</mat-icon>
             <span matListItemTitle>{{ n.title }}</span>
             <span matListItemLine>{{ n.message }} {{ n.message ? '·' : '' }} {{ n.createdAt | date: 'dd/MM/yyyy HH:mm' }}</span>
+            <button mat-icon-button matListItemMeta matTooltip="Xóa" (click)="remove(n, $event)">
+              <mat-icon>close</mat-icon>
+            </button>
           </a>
         </mat-nav-list>
         <div class="empty" *ngIf="!loading() && !rows().length">Không có thông báo</div>
@@ -91,6 +100,26 @@ export class NotificationListComponent implements OnInit {
 
   readAll() {
     this.api.patch('/notifications/read-all').subscribe(() => this.load());
+  }
+
+  remove(n: AppNotification, ev: Event) {
+    ev.stopPropagation();
+    ev.preventDefault();
+    this.api.delete(`/notifications/${n._id}`).subscribe({
+      next: () => this.load(),
+      error: (e) => this.notify.apiError(e),
+    });
+  }
+
+  removeRead() {
+    this.api.delete<{ deleted: number }>('/notifications/read').subscribe({
+      next: (r) => {
+        this.notify.success(r.deleted ? `Đã xóa ${r.deleted} thông báo đã đọc` : 'Không có thông báo đã đọc để xóa');
+        this.page = 1;
+        this.load();
+      },
+      error: (e) => this.notify.apiError(e),
+    });
   }
 
   onPage(e: PageEvent) {

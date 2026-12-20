@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Module, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Module, Param, Patch, Post, Query } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthUser, CurrentUser, Roles } from '../../common/decorators';
@@ -29,6 +29,11 @@ export class AssetsController {
     return this.service.list(u, q);
   }
 
+  @Get('export')
+  exportCsv(@CurrentUser() u: AuthUser, @Query() q: QueryAssetDto) {
+    return this.service.exportCsv(u, q);
+  }
+
   @Get(':id')
   get(@CurrentUser() u: AuthUser, @Param('id', ParseObjectIdPipe) id: string) {
     return this.service.get(u, id);
@@ -44,6 +49,12 @@ export class AssetsController {
   @Roles(...ASSET_ADMINS)
   update(@CurrentUser() u: AuthUser, @Param('id', ParseObjectIdPipe) id: string, @Body() dto: UpdateAssetDto) {
     return this.service.update(u, id, dto);
+  }
+
+  @Delete(':id')
+  @Roles(...ASSET_ADMINS)
+  remove(@Param('id', ParseObjectIdPipe) id: string) {
+    return this.service.remove(id);
   }
 
   @Post(':id/assign')

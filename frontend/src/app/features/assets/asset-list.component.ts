@@ -29,6 +29,7 @@ export class AssetListComponent implements OnInit {
   rows = signal<Asset[]>([]);
   total = signal(0);
   loading = signal(false);
+  exporting = signal(false);
   page = 1;
   limit = 20;
   status = '';
@@ -79,6 +80,36 @@ export class AssetListComponent implements OnInit {
       .open(AssetDialogComponent, { data: { mode: 'assign', asset }, width: '480px' })
       .afterClosed()
       .subscribe((r) => r && this.load());
+  }
+
+  exportCsv() {
+    this.exporting.set(true);
+    this.api.saveFile('/assets/export', { status: this.status, q: this.q }, 'tai-san.csv').subscribe({
+      next: () => this.exporting.set(false),
+      error: (e) => {
+        this.exporting.set(false);
+        this.notify.apiError(e, 'Xuất file thất bại');
+      },
+    });
+  }
+
+  /** Xóa hẳn tài sản nhập nhầm. Tài sản đã dùng xong nên chuyển "Thanh lý" để giữ lịch sử. */
+  remove(a: Asset) {
+    confirmDialog(this.dialog, {
+      title: `Xóa tài sản ${a.code}?`,
+      message: 'Tài sản và toàn bộ lịch sử cấp phát sẽ bị xóa vĩnh viễn. Nếu tài sản không còn dùng, nên chuyển trạng thái "Thanh lý" thay vì xóa.',
+      confirmText: 'Xóa',
+      danger: true,
+    }).subscribe((ok) => {
+      if (!ok) return;
+      this.api.delete(`/assets/${a._id}`).subscribe({
+        next: () => {
+          this.notify.success('Đã xóa tài sản');
+          this.load();
+        },
+        error: (e) => this.notify.apiError(e),
+      });
+    });
   }
 
   returnAsset(a: Asset) {

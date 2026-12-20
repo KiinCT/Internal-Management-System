@@ -78,6 +78,8 @@ export class WorkRequest {
   @Prop({ type: [{ type: SchemaTypes.ObjectId, ref: 'User' }], default: [] }) currentApproverIds: Types.ObjectId[];
   @Prop({ type: String, enum: RequestStatus, default: RequestStatus.PENDING }) status: RequestStatus;
   @Prop() completedAt?: Date;
+  /** Lần cuối nhắc người duyệt (đơn chờ quá lâu). */
+  @Prop({ type: Date, default: null }) lastReminderAt?: Date | null;
 }
 export const WorkRequestSchema = SchemaFactory.createForClass(WorkRequest);
 WorkRequestSchema.index({ requesterId: 1, createdAt: -1 });

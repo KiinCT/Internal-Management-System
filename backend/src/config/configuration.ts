@@ -11,6 +11,21 @@ export default () => ({
     refreshSecret: process.env.JWT_REFRESH_SECRET,
     refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN ?? '7d',
   },
+  /** URL frontend, dùng để tạo link trong email (vd: link đặt lại mật khẩu). */
+  appUrl: (process.env.APP_URL ?? 'http://localhost:4200').replace(/\/+$/, ''),
+  mail: {
+    host: process.env.SMTP_HOST ?? '',
+    port: parseInt(process.env.SMTP_PORT ?? '587', 10),
+    secure: process.env.SMTP_SECURE === 'true',
+    user: process.env.SMTP_USER ?? '',
+    pass: process.env.SMTP_PASS ?? '',
+    from: process.env.MAIL_FROM ?? 'WMS <no-reply@localhost>',
+  },
+  reminders: {
+    enabled: process.env.REMINDERS_ENABLED !== 'false',
+    dueSoonHours: parseInt(process.env.REMINDER_DUE_SOON_HOURS ?? '24', 10),
+    pendingApprovalDays: parseInt(process.env.REMINDER_PENDING_DAYS ?? '2', 10),
+  },
   upload: {
     dir: process.env.UPLOAD_DIR ?? 'uploads',
     maxFileSizeMb: parseInt(process.env.MAX_FILE_SIZE_MB ?? '10', 10),

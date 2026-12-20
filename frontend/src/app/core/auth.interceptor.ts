@@ -4,7 +4,7 @@ import { catchError, switchMap, throwError } from 'rxjs';
 import { AuthService } from './auth.service';
 import { NotifyService } from './notify.service';
 
-const SKIP_REFRESH = ['/auth/login', '/auth/refresh', '/auth/logout'];
+const SKIP_REFRESH = ['/auth/login', '/auth/refresh', '/auth/logout', '/auth/forgot-password', '/auth/reset-password'];
 
 function withToken(req: HttpRequest<unknown>, token: string | null) {
   return token ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;
