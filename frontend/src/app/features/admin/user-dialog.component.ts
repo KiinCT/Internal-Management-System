@@ -1,11 +1,12 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormBuilder, Validators } from '@angular/forms';
-import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { ApiService } from '../../core/api.service';
 import { LookupService } from '../../core/data.service';
 import { ROLE_LABELS } from '../../core/labels';
 import { Department, refId, User, UserRef } from '../../core/models';
 import { NotifyService } from '../../core/notify.service';
+import { confirmDialog } from '../../shared/confirm-dialog.component';
 import { SHARED_IMPORTS } from '../../shared/material';
 
 @Component({
@@ -60,12 +61,32 @@ import { SHARED_IMPORTS } from '../../shared/material';
         </mat-form-field>
         <mat-slide-toggle *ngIf="data" formControlName="isActive" class="full">Đang hoạt động</mat-slide-toggle>
       </form>
+      <div class="temp-pw" *ngIf="tempPassword() as pw">
+        <div>
+          Mật khẩu tạm: <code>{{ pw }}</code>
+          <button mat-icon-button type="button" matTooltip="Sao chép" (click)="copy(pw)"><mat-icon>content_copy</mat-icon></button>
+        </div>
+        <div class="muted">
+          {{ emailed() ? 'Đã gửi email cho người dùng.' : 'Chưa cấu hình SMTP nên không gửi được email, hãy chuyển mật khẩu này cho người dùng.' }}
+          Mật khẩu chỉ hiển thị một lần. Người dùng sẽ được yêu cầu đổi sau khi đăng nhập.
+        </div>
+      </div>
     </mat-dialog-content>
     <mat-dialog-actions align="end">
+      <button mat-button type="button" *ngIf="data" (click)="resetPassword()" [disabled]="saving()" class="mr-auto">
+        <mat-icon>lock_reset</mat-icon> Cấp mật khẩu tạm
+      </button>
       <button mat-button mat-dialog-close>Hủy</button>
       <button mat-flat-button color="primary" (click)="save()" [disabled]="form.invalid || saving()">Lưu</button>
     </mat-dialog-actions>
   `,
+  styles: [
+    `
+      .temp-pw { margin-top: 8px; padding: 12px 16px; border-radius: 8px; background: #ecfdf5; }
+      .temp-pw code { font-size: 16px; font-weight: 600; letter-spacing: 1px; }
+      .mr-auto { margin-right: auto; }
+    `,
+  ],
 })
 export class UserDialogComponent implements OnInit {
   data = inject<User | null>(MAT_DIALOG_DATA);
@@ -78,6 +99,9 @@ export class UserDialogComponent implements OnInit {
   departments = signal<Department[]>([]);
   users = signal<UserRef[]>([]);
   saving = signal(false);
+  tempPassword = signal('');
+  emailed = signal(false);
+  private dialog = inject(MatDialog);
 
   form = inject(FormBuilder).group({
     fullName: ['', Validators.required],
@@ -137,5 +161,38 @@ export class UserDialogComponent implements OnInit {
         this.notify.apiError(e);
       },
     });
+  }
+
+  /** Admin cấp mật khẩu tạm (dùng khi người dùng quên mật khẩu mà không nhận được email). */
+  resetPassword() {
+    if (!this.data) return;
+    confirmDialog(this.dialog, {
+      title: `Cấp mật khẩu tạm cho ${this.data.fullName}?`,
+      message: 'Mật khẩu hiện tại sẽ mất hiệu lực và mọi phiên đăng nhập của người dùng sẽ bị đăng xuất.',
+      confirmText: 'Cấp mật khẩu tạm',
+    }).subscribe((ok) => {
+      if (!ok || !this.data) return;
+      this.saving.set(true);
+      this.api
+        .post<{ temporaryPassword: string; emailed: boolean }>(`/users/${this.data._id}/reset-password`)
+        .subscribe({
+          next: (r) => {
+            this.saving.set(false);
+            this.tempPassword.set(r.temporaryPassword);
+            this.emailed.set(r.emailed);
+          },
+          error: (e) => {
+            this.saving.set(false);
+            this.notify.apiError(e);
+          },
+        });
+    });
+  }
+
+  copy(text: string) {
+    navigator.clipboard?.writeText(text).then(
+      () => this.notify.success('Đã sao chép'),
+      () => this.notify.error('Không sao chép được, hãy chép thủ công'),
+    );
   }
 }

@@ -35,6 +35,7 @@ export class RequestListComponent implements OnInit {
   rows = signal<WorkRequest[]>([]);
   total = signal(0);
   loading = signal(false);
+  exporting = signal(false);
   pendingCount = signal(0);
   tabIndex = signal(0);
   scope: Scope = 'mine';
@@ -83,6 +84,18 @@ export class RequestListComponent implements OnInit {
         .get<Paginated<WorkRequest>>('/requests/pending-approval', { limit: 1 })
         .subscribe((r) => this.pendingCount.set(r.meta.total));
     }
+  }
+
+  exportCsv() {
+    this.exporting.set(true);
+    const params = { scope: this.scope, status: this.scope === 'pending' ? '' : this.status, type: this.type };
+    this.api.saveFile('/requests/export', params, 'de-xuat.csv').subscribe({
+      next: () => this.exporting.set(false),
+      error: (e) => {
+        this.exporting.set(false);
+        this.notify.apiError(e, 'Xuất file thất bại');
+      },
+    });
   }
 
   onPage(e: PageEvent) {

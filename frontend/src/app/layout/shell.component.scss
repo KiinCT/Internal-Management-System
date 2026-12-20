@@ -26,3 +26,14 @@
 .notif-title { font-size: 14px; }
 .unread .notif-title { font-weight: 500; }
 @media (max-width: 600px) { .user-name { display: none; } }
+
+.pw-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 24px 0;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: #fef3c7;
+  color: #92400e;
+}

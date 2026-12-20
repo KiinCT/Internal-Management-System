@@ -8,7 +8,9 @@ import { InjectModel } from '@nestjs/mongoose';
 import { FilterQuery, Model, Types } from 'mongoose';
 import { AuthUser } from '../../common/decorators';
 import { buildMeta, escapeRegex, parseSort } from '../../common/dto/pagination.dto';
+import { csvFile, EXPORT_LIMIT, formatDate, refName } from '../../common/csv';
 import { TaskStatus } from '../../common/enums';
+import { label, PRIORITY_LABELS, TASK_STATUS_LABELS } from '../../common/labels';
 import { NotificationsService } from '../notifications/notifications.module';
 import { Project } from '../projects/schemas/project.schema';
 import { ProjectsService } from '../projects/projects.service';
@@ -35,7 +37,8 @@ export class TasksService {
 
   /* ---------------- Query ---------------- */
 
-  async findAll(user: AuthUser, q: QueryTaskDto) {
+  /** Điều kiện lọc dùng chung cho danh sách và xuất file. */
+  private async buildFilter(user: AuthUser, q: QueryTaskDto): Promise<FilterQuery<Task>> {
     const filter: FilterQuery<Task> = {};
     if (q.projectId) {
       await this.projects.assertAccess(user, q.projectId);
@@ -56,15 +59,23 @@ export class TasksService {
       const rx = new RegExp(escapeRegex(q.q), 'i');
       filter.$and = [{ $or: [{ title: rx }, { labels: rx }] }];
     }
-    const sort = parseSort(
+    return filter;
+  }
+
+  private sortOf(q: QueryTaskDto) {
+    return parseSort(
       q.sort,
       ['title', 'dueDate', 'priority', 'status', 'createdAt', 'updatedAt', 'order'],
       { status: 1, order: 1, createdAt: -1 },
     );
+  }
+
+  async findAll(user: AuthUser, q: QueryTaskDto) {
+    const filter = await this.buildFilter(user, q);
     const [data, total] = await Promise.all([
       this.taskModel
         .find(filter)
-        .sort(sort)
+        .sort(this.sortOf(q))
         .skip((q.page - 1) * q.limit)
         .limit(q.limit)
         .populate('assigneeId', POPULATE_USER)
@@ -78,6 +89,45 @@ export class TasksService {
 
   findMine(user: AuthUser, q: QueryTaskDto) {
     return this.findAll(user, Object.assign(q, { assigneeId: user.sub }));
+  }
+
+  /** Xuất CSV theo cùng bộ lọc với danh sách (bỏ phân trang, tối đa EXPORT_LIMIT dòng). */
+  async exportCsv(user: AuthUser, q: QueryTaskDto) {
+    const filter = await this.buildFilter(user, q);
+    const rows = await this.taskModel
+      .find(filter)
+      .sort(this.sortOf(q))
+      .limit(EXPORT_LIMIT)
+      .select('-checklist -description -watcherIds')
+      .populate('assigneeId', POPULATE_USER)
+      .populate('reporterId', POPULATE_USER)
+      .populate('projectId', 'name code')
+      .lean();
+    const now = Date.now();
+    type Row = (typeof rows)[number];
+    return csvFile<Row>('cong-viec', [
+      { header: 'Dự án', value: (t) => refName(t.projectId, 'code') },
+      { header: 'Tên dự án', value: (t) => refName(t.projectId, 'name') },
+      { header: 'Công việc', value: (t) => t.title },
+      { header: 'Trạng thái', value: (t) => label(TASK_STATUS_LABELS, t.status) },
+      { header: 'Ưu tiên', value: (t) => label(PRIORITY_LABELS, t.priority) },
+      { header: 'Người thực hiện', value: (t) => refName(t.assigneeId) },
+      { header: 'Người giao', value: (t) => refName(t.reporterId) },
+      { header: 'Ngày bắt đầu', value: (t) => formatDate(t.startDate) },
+      { header: 'Hạn chót', value: (t) => formatDate(t.dueDate) },
+      { header: 'Ngày hoàn thành', value: (t) => formatDate(t.completedAt) },
+      {
+        header: 'Quá hạn',
+        value: (t) =>
+          t.dueDate && new Date(t.dueDate).getTime() < now && !['done', 'cancelled'].includes(t.status)
+            ? 'Có'
+            : '',
+      },
+      { header: 'Giờ ước tính', value: (t) => t.estimatedHours ?? '' },
+      { header: 'Giờ đã ghi', value: (t) => t.loggedHours ?? 0 },
+      { header: 'Nhãn', value: (t) => (t.labels ?? []).join('; ') },
+      { header: 'Ngày tạo', value: (t) => formatDate((t as { createdAt?: Date }).createdAt) },
+    ], rows);
   }
 
   /** Toàn bộ task gốc của dự án cho bảng Kanban (không phân trang). */
@@ -167,7 +217,14 @@ export class TasksService {
 
     const prevAssignee = task.assigneeId ? String(task.assigneeId) : null;
     const prevStatus = task.status;
+    const prevDue = task.dueDate ? task.dueDate.getTime() : null;
     task.set(dto);
+    const newDue = task.dueDate ? task.dueDate.getTime() : null;
+    if (prevDue !== newDue) {
+      // Đổi hạn chót -> cho phép nhắc lại theo hạn mới
+      task.dueSoonNotifiedAt = null;
+      task.overdueNotifiedAt = null;
+    }
     this.applyCompletion(task, prevStatus);
     await task.save();
 

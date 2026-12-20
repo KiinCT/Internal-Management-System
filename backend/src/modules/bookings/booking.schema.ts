@@ -60,6 +60,8 @@ export class CreateBookingDto {
   @ApiPropertyOptional() @IsOptional() @IsString() note?: string;
 }
 
+export class UpdateBookingDto extends PartialType(CreateBookingDto) {}
+
 export class QueryBookingDto {
   @ApiProperty() @IsDateString() from: string;
   @ApiProperty() @IsDateString() to: string;

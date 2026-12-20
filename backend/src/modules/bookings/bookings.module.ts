@@ -13,6 +13,7 @@ import {
   QueryBookingDto,
   Resource,
   ResourceSchema,
+  UpdateBookingDto,
   UpdateResourceDto,
 } from './booking.schema';
 import { BookingsService } from './bookings.service';
@@ -48,6 +49,11 @@ export class BookingsController {
   @Post('bookings')
   create(@CurrentUser() u: AuthUser, @Body() dto: CreateBookingDto) {
     return this.service.create(u, dto);
+  }
+
+  @Patch('bookings/:id')
+  update(@CurrentUser() u: AuthUser, @Param('id', ParseObjectIdPipe) id: string, @Body() dto: UpdateBookingDto) {
+    return this.service.update(u, id, dto);
   }
 
   @Delete('bookings/:id')

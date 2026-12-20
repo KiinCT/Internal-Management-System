@@ -1,9 +1,14 @@
 <div class="page">
   <div class="page-header">
     <h1>{{ canManage ? 'Quản lý tài sản' : 'Tài sản được cấp cho tôi' }}</h1>
-    <button mat-flat-button color="primary" *ngIf="canManage" (click)="edit(null)">
-      <mat-icon>add</mat-icon> Thêm tài sản
-    </button>
+    <div class="flex gap-8">
+      <button mat-stroked-button (click)="exportCsv()" [disabled]="exporting()">
+        <mat-icon>download</mat-icon> {{ exporting() ? 'Đang xuất...' : 'Xuất Excel (CSV)' }}
+      </button>
+      <button mat-flat-button color="primary" *ngIf="canManage" (click)="edit(null)">
+        <mat-icon>add</mat-icon> Thêm tài sản
+      </button>
+    </div>
   </div>
 
   <div class="filters mb-16">
@@ -64,6 +69,9 @@
             </button>
             <button mat-menu-item *ngIf="a.status === 'in_use'" (click)="returnAsset(a)">
               <mat-icon>assignment_return</mat-icon>Thu hồi
+            </button>
+            <button mat-menu-item *ngIf="a.status !== 'in_use'" (click)="remove(a)" class="text-danger">
+              <mat-icon color="warn">delete</mat-icon>Xóa
             </button>
           </mat-menu>
         </td>

@@ -15,6 +15,7 @@
         *ngFor="let item of nav()"
         [routerLink]="item.link"
         routerLinkActive="active"
+        [routerLinkActiveOptions]="{ exact: !!item.exact }"
         (click)="isMobile() && drawer.close()"
       >
         <mat-icon matListItemIcon>{{ item.icon }}</mat-icon>
@@ -77,6 +78,11 @@
     </mat-toolbar>
 
     <main>
+      <div class="pw-banner" *ngIf="auth.user()?.mustChangePassword">
+        <mat-icon>warning</mat-icon>
+        <span>Bạn đang dùng mật khẩu tạm do quản trị viên cấp.</span>
+        <a mat-button color="primary" routerLink="/profile">Đổi mật khẩu ngay</a>
+      </div>
       <router-outlet></router-outlet>
     </main>
   </mat-sidenav-content>

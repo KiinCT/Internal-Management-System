@@ -9,7 +9,9 @@ import { InjectModel } from '@nestjs/mongoose';
 import { FilterQuery, Model, Types } from 'mongoose';
 import { AuthUser } from '../../common/decorators';
 import { buildMeta, escapeRegex, parseSort } from '../../common/dto/pagination.dto';
+import { csvFile, EXPORT_LIMIT, formatDateTime, refName } from '../../common/csv';
 import { ApproverType, PRIVILEGED_ROLES, RequestStatus } from '../../common/enums';
+import { label, REQUEST_STATUS_LABELS, WORKFLOW_TYPE_LABELS } from '../../common/labels';
 import { NotificationsService } from '../notifications/notifications.module';
 import { User } from '../users/schemas/user.schema';
 import {
@@ -62,6 +64,22 @@ export class WorkflowsService {
     return t;
   }
 
+  /**
+   * Xóa mẫu quy trình. Mẫu đã có đơn thì không xóa được (giữ lịch sử),
+   * khi đó hãy tắt "Đang sử dụng" để ngừng nhận đơn mới.
+   */
+  async removeTemplate(id: string) {
+    await this.getTemplate(id);
+    const used = await this.requestModel.countDocuments({ templateId: id });
+    if (used) {
+      throw new ConflictException(
+        `Mẫu đã có ${used} đơn nên không thể xóa. Hãy chuyển sang "Ngừng sử dụng" thay vì xóa.`,
+      );
+    }
+    await this.templateModel.deleteOne({ _id: id });
+    return { deleted: true };
+  }
+
   private validateTemplate(dto: { formFields?: FormField[] | unknown[]; steps?: WorkflowStep[] | unknown[] }) {
     const keys = (dto.formFields as FormField[] | undefined)?.map((f) => f.key) ?? [];
     if (new Set(keys).size !== keys.length) throw new BadRequestException('Trùng key trường form');
@@ -71,7 +89,7 @@ export class WorkflowsService {
 
   /* ---------------- Requests: query ---------------- */
 
-  async listRequests(user: AuthUser, q: QueryRequestDto) {
+  private buildRequestFilter(user: AuthUser, q: QueryRequestDto): FilterQuery<WorkRequest> {
     const filter: FilterQuery<WorkRequest> = {};
     const uid = new Types.ObjectId(user.sub);
     if (q.scope === 'pending') {
@@ -91,6 +109,11 @@ export class WorkflowsService {
       const rx = new RegExp(escapeRegex(q.q), 'i');
       filter.$and = [{ $or: [{ title: rx }, { code: rx }] }];
     }
+    return filter;
+  }
+
+  async listRequests(user: AuthUser, q: QueryRequestDto) {
+    const filter = this.buildRequestFilter(user, q);
     const sort = parseSort(q.sort, ['createdAt', 'status', 'code']);
     const [data, total] = await Promise.all([
       this.requestModel
@@ -103,6 +126,38 @@ export class WorkflowsService {
       this.requestModel.countDocuments(filter),
     ]);
     return { data, meta: buildMeta(q.page, q.limit, total) };
+  }
+
+  async exportRequests(user: AuthUser, q: QueryRequestDto) {
+    const rows = await this.requestModel
+      .find(this.buildRequestFilter(user, q))
+      .sort(parseSort(q.sort, ['createdAt', 'status', 'code']))
+      .limit(EXPORT_LIMIT)
+      .populate('requesterId', 'fullName email')
+      .populate('currentApproverIds', 'fullName')
+      .populate('steps.actedBy', 'fullName')
+      .lean();
+    type Row = (typeof rows)[number];
+    const lastAction = (r: Row) =>
+      [...r.steps].reverse().find((s) => s.status === StepStatus.APPROVED || s.status === StepStatus.REJECTED);
+    return csvFile<Row>('de-xuat', [
+      { header: 'Mã đơn', value: (r) => r.code },
+      { header: 'Tiêu đề', value: (r) => r.title },
+      { header: 'Loại', value: (r) => label(WORKFLOW_TYPE_LABELS, r.type) },
+      { header: 'Mẫu quy trình', value: (r) => r.templateName },
+      { header: 'Người tạo', value: (r) => refName(r.requesterId) },
+      { header: 'Trạng thái', value: (r) => label(REQUEST_STATUS_LABELS, r.status) },
+      { header: 'Bước hiện tại', value: (r) => (r.currentStep >= 0 ? r.steps[r.currentStep]?.name ?? '' : '') },
+      {
+        header: 'Người duyệt hiện tại',
+        value: (r) => (r.currentApproverIds as unknown[]).map((u) => refName(u)).join('; '),
+      },
+      { header: 'Số tiền', value: (r) => r.formData?.amount ?? '' },
+      { header: 'Ngày tạo', value: (r) => formatDateTime((r as { createdAt?: Date }).createdAt) },
+      { header: 'Ngày kết thúc', value: (r) => formatDateTime(r.completedAt) },
+      { header: 'Người xử lý cuối', value: (r) => refName(lastAction(r)?.actedBy) },
+      { header: 'Ý kiến cuối', value: (r) => lastAction(r)?.comment ?? '' },
+    ], rows);
   }
 
   async getRequest(user: AuthUser, id: string) {

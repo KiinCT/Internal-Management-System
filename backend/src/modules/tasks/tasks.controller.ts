@@ -24,6 +24,16 @@ export class TasksController {
     return this.service.findAll(user, q);
   }
 
+  @Get('tasks/export')
+  exportCsv(@CurrentUser() user: AuthUser, @Query() q: QueryTaskDto) {
+    return this.service.exportCsv(user, q);
+  }
+
+  @Get('tasks/my/export')
+  exportMine(@CurrentUser() user: AuthUser, @Query() q: QueryTaskDto) {
+    return this.service.exportCsv(user, Object.assign(q, { assigneeId: user.sub }));
+  }
+
   @Get('tasks/my')
   mine(@CurrentUser() user: AuthUser, @Query() q: QueryTaskDto) {
     return this.service.findMine(user, q);

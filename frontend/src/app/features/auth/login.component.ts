@@ -33,6 +33,7 @@ import { SHARED_IMPORTS } from '../../shared/material';
             </button>
             <mat-error>Vui lòng nhập mật khẩu</mat-error>
           </mat-form-field>
+          <div class="forgot"><a routerLink="/forgot-password">Quên mật khẩu?</a></div>
           <div class="text-danger mb-16" *ngIf="error()">{{ error() }}</div>
           <button mat-flat-button color="primary" class="w-100 submit" [disabled]="loading()">
             {{ loading() ? 'Đang đăng nhập...' : 'Đăng nhập' }}
@@ -51,6 +52,7 @@ import { SHARED_IMPORTS } from '../../shared/material';
       form { margin-top: 24px; text-align: left; }
       .submit { height: 44px; }
       .hint { margin-top: 20px; }
+      .forgot { text-align: right; margin: -8px 0 16px; font-size: 13px; }
     `,
   ],
 })

@@ -1,10 +1,12 @@
 import { Component, inject, OnInit, signal } from '@angular/core';
 import { FormArray, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { MatDialog } from '@angular/material/dialog';
 import { ApiService } from '../../core/api.service';
 import { LookupService } from '../../core/data.service';
 import { APPROVER_TYPE_LABELS, ROLE_LABELS, WORKFLOW_TYPE_LABELS } from '../../core/labels';
 import { UserRef, WorkflowTemplate } from '../../core/models';
 import { NotifyService } from '../../core/notify.service';
+import { confirmDialog } from '../../shared/confirm-dialog.component';
 import { SHARED_IMPORTS } from '../../shared/material';
 import { LabelPipe } from '../../shared/pipes';
 
@@ -39,6 +41,7 @@ export class WorkflowAdminComponent implements OnInit {
   private fb = inject(FormBuilder);
   private notify = inject(NotifyService);
   private lookup = inject(LookupService);
+  private dialog = inject(MatDialog);
   readonly typeLabels = WORKFLOW_TYPE_LABELS;
   readonly types = Object.entries(WORKFLOW_TYPE_LABELS);
   readonly approverTypes = Object.entries(APPROVER_TYPE_LABELS);
@@ -182,6 +185,29 @@ export class WorkflowAdminComponent implements OnInit {
         this.saving.set(false);
         this.notify.apiError(e);
       },
+    });
+  }
+
+  /** Chỉ xóa được mẫu chưa có đơn nào; mẫu đã dùng thì backend báo lỗi và gợi ý ngừng sử dụng. */
+  remove() {
+    const id = this.editingId();
+    if (!id) return;
+    confirmDialog(this.dialog, {
+      title: `Xóa mẫu "${this.form.value.name}"?`,
+      message: 'Chỉ xóa được mẫu chưa có đơn nào. Mẫu đã có đơn hãy bỏ chọn "Đang sử dụng" để ngừng nhận đơn mới.',
+      confirmText: 'Xóa',
+      danger: true,
+    }).subscribe((ok) => {
+      if (!ok) return;
+      this.api.delete(`/workflow-templates/${id}`).subscribe({
+        next: () => {
+          this.notify.success('Đã xóa mẫu quy trình');
+          this.showEditor.set(false);
+          this.editingId.set(null);
+          this.load();
+        },
+        error: (e) => this.notify.apiError(e),
+      });
     });
   }
 }

@@ -11,11 +11,13 @@ import { AppNotification, Paginated, Role } from '../core/models';
 import { SHARED_IMPORTS } from '../shared/material';
 import { LabelPipe } from '../shared/pipes';
 
-interface NavItem { label: string; icon: string; link: string; roles?: Role[] }
+interface NavItem { label: string; icon: string; link: string; roles?: Role[]; exact?: boolean }
 
 const NAV: NavItem[] = [
   { label: 'Tổng quan', icon: 'dashboard', link: '/dashboard' },
   { label: 'Việc của tôi', icon: 'assignment_ind', link: '/my-tasks' },
+  { label: 'Chấm công', icon: 'fingerprint', link: '/attendance', exact: true },
+  { label: 'Bảng công', icon: 'table_view', link: '/attendance/timesheet', roles: ['admin', 'director', 'manager'] },
   { label: 'Dự án', icon: 'folder', link: '/projects' },
   { label: 'Công việc', icon: 'task_alt', link: '/tasks' },
   { label: 'Đề xuất & phê duyệt', icon: 'approval', link: '/requests' },
@@ -25,6 +27,7 @@ const NAV: NavItem[] = [
   { label: 'Phòng ban', icon: 'account_tree', link: '/admin/departments', roles: ['admin'] },
   { label: 'Mẫu quy trình', icon: 'schema', link: '/admin/workflows', roles: ['admin'] },
   { label: 'Phòng họp / tài nguyên', icon: 'meeting_room', link: '/admin/resources', roles: ['admin'] },
+  { label: 'Cấu hình chấm công', icon: 'manage_history', link: '/admin/attendance', roles: ['admin'] },
   { label: 'Nhật ký hệ thống', icon: 'history', link: '/admin/audit-logs', roles: ['admin'] },
 ];
 

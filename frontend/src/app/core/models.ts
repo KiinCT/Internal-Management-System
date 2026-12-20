@@ -23,6 +23,8 @@ export interface User {
   phone?: string;
   position?: string;
   role: Role;
+  /** Admin vừa cấp mật khẩu tạm: cần đổi mật khẩu. */
+  mustChangePassword?: boolean;
   departmentId?: Ref<Department>;
   managerId?: Ref<UserRef>;
   isActive: boolean;
@@ -157,6 +159,7 @@ export interface Booking {
   start: string;
   end: string;
   bookedBy: Ref<UserRef>;
+  attendeeIds?: Ref<UserRef>[];
   note?: string;
 }
 

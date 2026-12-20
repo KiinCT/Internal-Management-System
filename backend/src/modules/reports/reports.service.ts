@@ -4,7 +4,9 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsMongoId, IsOptional } from 'class-validator';
 import { FilterQuery, Model, Types } from 'mongoose';
 import { AuthUser } from '../../common/decorators';
+import { csvFile, EXPORT_LIMIT, formatDate, refName } from '../../common/csv';
 import { ProjectStatus, RequestStatus, TaskStatus } from '../../common/enums';
+import { label, PRIORITY_LABELS, TASK_STATUS_LABELS } from '../../common/labels';
 import { Project } from '../projects/schemas/project.schema';
 import { ProjectsService } from '../projects/projects.service';
 import { Task } from '../tasks/schemas/task.schema';
@@ -129,6 +131,44 @@ export class ReportsService {
       { $sort: { open: -1 } },
       { $limit: 50 },
     ]);
+  }
+
+  async exportOverdue(user: AuthUser, q: ReportQueryDto) {
+    const scope = await this.taskScope(user, q.projectId);
+    const now = Date.now();
+    const rows = await this.taskModel
+      .find({ ...scope, status: { $in: OPEN }, dueDate: { $lt: new Date() } })
+      .sort({ dueDate: 1 })
+      .limit(EXPORT_LIMIT)
+      .select('title dueDate priority status assigneeId projectId')
+      .populate('assigneeId', 'fullName')
+      .populate('projectId', 'name code')
+      .lean();
+    type Row = (typeof rows)[number];
+    return csvFile<Row>('viec-qua-han', [
+      { header: 'Dự án', value: (t) => refName(t.projectId, 'code') },
+      { header: 'Công việc', value: (t) => t.title },
+      { header: 'Người thực hiện', value: (t) => refName(t.assigneeId) },
+      { header: 'Ưu tiên', value: (t) => label(PRIORITY_LABELS, t.priority) },
+      { header: 'Trạng thái', value: (t) => label(TASK_STATUS_LABELS, t.status) },
+      { header: 'Hạn chót', value: (t) => formatDate(t.dueDate) },
+      { header: 'Số ngày trễ', value: (t) => Math.floor((now - new Date(t.dueDate!).getTime()) / DAY) },
+    ], rows);
+  }
+
+  async exportWorkload(user: AuthUser, q: ReportQueryDto) {
+    const rows = (await this.workload(user, q)) as {
+      fullName: string;
+      open: number;
+      overdue: number;
+      estimatedHours: number;
+    }[];
+    return csvFile('khoi-luong-cong-viec', [
+      { header: 'Nhân sự', value: (r) => r.fullName },
+      { header: 'Việc đang mở', value: (r) => r.open },
+      { header: 'Việc quá hạn', value: (r) => r.overdue },
+      { header: 'Tổng giờ ước tính', value: (r) => r.estimatedHours },
+    ], rows);
   }
 
   /** Số task hoàn thành theo ngày (giờ VN) trong 14 ngày gần nhất. */

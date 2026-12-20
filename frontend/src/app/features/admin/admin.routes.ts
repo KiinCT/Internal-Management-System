@@ -23,6 +23,11 @@ export const ADMIN_ROUTES: Routes = [
     loadComponent: () => import('./resource-admin.component').then((m) => m.ResourceAdminComponent),
   },
   {
+    path: 'attendance',
+    title: 'Cấu hình chấm công',
+    loadComponent: () => import('./attendance-settings.component').then((m) => m.AttendanceSettingsComponent),
+  },
+  {
     path: 'audit-logs',
     title: 'Nhật ký hệ thống',
     loadComponent: () => import('./audit-log.component').then((m) => m.AuditLogComponent),

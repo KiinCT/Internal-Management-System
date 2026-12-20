@@ -1,5 +1,6 @@
 import {
   Controller,
+  Delete,
   Get,
   Injectable,
   Module,
@@ -93,6 +94,18 @@ export class NotificationsService {
     const r = await this.model.updateMany({ userId, isRead: false }, { isRead: true });
     return { updated: r.modifiedCount };
   }
+
+  async remove(userId: string, id: string) {
+    const r = await this.model.deleteOne({ _id: id, userId });
+    if (!r.deletedCount) throw new NotFoundException('Không tìm thấy thông báo');
+    return { deleted: true };
+  }
+
+  /** Xóa toàn bộ thông báo đã đọc của user. */
+  async removeRead(userId: string) {
+    const r = await this.model.deleteMany({ userId, isRead: true });
+    return { deleted: r.deletedCount };
+  }
 }
 
 @ApiTags('Notifications')
@@ -119,6 +132,16 @@ export class NotificationsController {
   @Patch(':id/read')
   read(@CurrentUser() user: AuthUser, @Param('id', ParseObjectIdPipe) id: string) {
     return this.service.markRead(user.sub, id);
+  }
+
+  @Delete('read')
+  removeRead(@CurrentUser() user: AuthUser) {
+    return this.service.removeRead(user.sub);
+  }
+
+  @Delete(':id')
+  remove(@CurrentUser() user: AuthUser, @Param('id', ParseObjectIdPipe) id: string) {
+    return this.service.remove(user.sub, id);
   }
 }
 

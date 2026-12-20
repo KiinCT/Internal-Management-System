@@ -48,6 +48,7 @@ export class TaskListComponent implements OnInit {
   rows = signal<Task[]>([]);
   total = signal(0);
   loading = signal(false);
+  exporting = signal(false);
   projects = signal<Project[]>([]);
   search$ = new Subject<string>();
   filter: TaskFilter = { q: '', projectId: '', status: [], priority: '', overdue: false, sort: '', page: 1, limit: 20 };
@@ -139,6 +140,25 @@ export class TaskListComponent implements OnInit {
         this.load();
       },
     });
+  }
+
+  /** Xuất CSV theo đúng bộ lọc đang chọn (không phân trang). */
+  exportCsv() {
+    const f = this.filter;
+    this.exporting.set(true);
+    this.api
+      .saveFile(
+        this.mine ? '/tasks/my/export' : '/tasks/export',
+        { q: f.q, projectId: f.projectId, status: f.status, priority: f.priority, overdue: f.overdue || null, sort: f.sort },
+        'cong-viec.csv',
+      )
+      .subscribe({
+        next: () => this.exporting.set(false),
+        error: (e) => {
+          this.exporting.set(false);
+          this.notify.apiError(e, 'Xuất file thất bại');
+        },
+      });
   }
 
   create() {

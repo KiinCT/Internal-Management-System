@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Module, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Module, Param, Patch, Post, Query } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AuthUser, CurrentUser, Roles } from '../../common/decorators';
@@ -48,6 +48,12 @@ export class WorkflowTemplatesController {
   update(@Param('id', ParseObjectIdPipe) id: string, @Body() dto: UpdateWorkflowTemplateDto) {
     return this.service.updateTemplate(id, dto);
   }
+
+  @Delete(':id')
+  @Roles(Role.ADMIN)
+  remove(@Param('id', ParseObjectIdPipe) id: string) {
+    return this.service.removeTemplate(id);
+  }
 }
 
 @ApiTags('Requests')
@@ -59,6 +65,11 @@ export class RequestsController {
   @Get()
   list(@CurrentUser() user: AuthUser, @Query() q: QueryRequestDto) {
     return this.service.listRequests(user, q);
+  }
+
+  @Get('export')
+  exportCsv(@CurrentUser() user: AuthUser, @Query() q: QueryRequestDto) {
+    return this.service.exportRequests(user, q);
   }
 
   @Get('pending-approval')

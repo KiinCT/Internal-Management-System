@@ -81,4 +81,10 @@ export class DashboardComponent implements OnInit {
       },
     });
   }
+
+  exportReport(type: 'overdue' | 'workload') {
+    this.api.saveFile(`/reports/${type}/export`, undefined, `${type}.csv`).subscribe({
+      error: (e) => this.notify.apiError(e, 'Xuất file thất bại'),
+    });
+  }
 }

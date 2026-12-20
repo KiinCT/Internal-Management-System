@@ -9,6 +9,18 @@ export const routes: Routes = [
     loadComponent: () => import('./features/auth/login.component').then((m) => m.LoginComponent),
   },
   {
+    path: 'forgot-password',
+    title: 'Quên mật khẩu',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./features/auth/forgot-password.component').then((m) => m.ForgotPasswordComponent),
+  },
+  {
+    path: 'reset-password',
+    title: 'Đặt lại mật khẩu',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./features/auth/reset-password.component').then((m) => m.ResetPasswordComponent),
+  },
+  {
     path: '',
     component: ShellComponent,
     canActivate: [authGuard],
@@ -69,6 +81,18 @@ export const routes: Routes = [
         path: 'bookings',
         title: 'Đặt phòng',
         loadComponent: () => import('./features/bookings/booking.component').then((m) => m.BookingComponent),
+      },
+      {
+        path: 'attendance',
+        title: 'Chấm công',
+        loadComponent: () => import('./features/attendance/attendance.component').then((m) => m.AttendanceComponent),
+      },
+      {
+        path: 'attendance/timesheet',
+        title: 'Bảng công',
+        canActivate: [roleGuard],
+        data: { roles: ['admin', 'director', 'manager'] },
+        loadComponent: () => import('./features/attendance/timesheet.component').then((m) => m.TimesheetComponent),
       },
       {
         path: 'notifications',
